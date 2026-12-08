@@ -1,54 +1,50 @@
-use std::path::Path;
+use std::{net::IpAddr, path::Path};
 
-use getifaddrs::{Address, InterfaceFlags, Interfaces, getifaddrs};
+use getifaddrs::{ InterfaceFlags, Interfaces, getifaddrs};
 
-pub fn discover_interfaces() {
+#[derive(Debug)]
+pub struct NetworkInterface {
+    pub name: String,
+    pub index: u32,
+    pub ip_addresses: Vec<IpAddr>,
+}
+
+pub fn discover_interfaces() -> std::io::Result<Vec<NetworkInterface>> {
     let interfaces = getifaddrs().unwrap().collect::<Interfaces>();
+    let mut result = Vec::new();
 
     for (index, interface) in interfaces {
-        if !interface.flags.contains(InterfaceFlags::UP){
-          continue;
+        if !interface.flags.contains(InterfaceFlags::UP) {
+            continue;
         }
-        if !interface.flags.contains(InterfaceFlags::RUNNING){
-          continue;
+        if !interface.flags.contains(InterfaceFlags::RUNNING) {
+            continue;
         }
-        if interface.flags.contains(InterfaceFlags::LOOPBACK){
-          continue;
+        if interface.flags.contains(InterfaceFlags::LOOPBACK) {
+            continue;
         }
-        if !is_physical_interface(&interface.name){
-          continue;
+        if !is_physical_interface(&interface.name) {
+            continue;
         }
-        println!("Interface: {}", interface.name);
-        println!("  Flags : {:?}", interface.flags);
-        for address in interface.address.iter().flatten(){
-            match address{
-                Address::V4(..) | Address::V6(..) => {
-                    println!("  IP{:?}: {:?}",address.family(), address.ip_addr().unwrap());
-                    if let Some(netmask) = address.netmask() {
-                        println!("      Netmask: {}",netmask)
-                    }
-                    #[cfg(not(windows))]
-                    if let Some(associated_address) = address.associated_address() {
-                        println!("      Associated: {}", associated_address);
-                    }
-                }
-                Address::Mac(addr)=>{
-                    println!(
-                        "   Ether: {}",
-                        addr.iter().map(|b| format!("{:02x}",b)).collect::<Vec<_>>().join(":")
-                    )
-                }
+
+        let mut ip_addresses = Vec::new();
+        for address in interface.address.iter().flatten() {
+            if let Some(ip) = address.ip_addr() {
+                ip_addresses.push(ip);
             }
         }
-        println!("  Index: {}",index);
-        println!()
+        result.push(NetworkInterface {
+            name: interface.name,
+            index,
+            ip_addresses,
+        });
     }
 
-
+    Ok(result)
 }
 
 fn is_physical_interface(name: &str) -> bool {
-  let path = format!("/sys/class/net/{}/device",name);
+    let path = format!("/sys/class/net/{}/device", name);
 
-  Path::new(&path).exists()
+    Path::new(&path).exists()
 }
