@@ -1,3 +1,5 @@
+mod network_discovery;
+
 fn main() {
-    println!("Hello, world!");
+    network_discovery::discover_interfaces();
 }
