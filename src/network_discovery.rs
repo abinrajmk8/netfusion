@@ -1,6 +1,6 @@
 use std::{net::IpAddr, path::Path};
 
-use getifaddrs::{ InterfaceFlags, Interfaces, getifaddrs};
+use getifaddrs::{InterfaceFlags, Interfaces, getifaddrs};
 
 #[derive(Debug)]
 pub struct NetworkInterface {
@@ -44,7 +44,10 @@ pub fn discover_interfaces() -> std::io::Result<Vec<NetworkInterface>> {
 }
 
 fn is_physical_interface(name: &str) -> bool {
-    let path = format!("/sys/class/net/{}/device", name);
+    let path = format!(
+        "/sys/class/net/{}/device",
+        name
+    );
 
     Path::new(&path).exists()
 }
